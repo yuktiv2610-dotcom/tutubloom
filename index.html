@@ -491,7 +491,7 @@ footer {
         <p>Some memories deserve their own little corner of the internet. 🐱🐭</p>
     </header>
 
-    <!-- PERSONALIZATION (FIRST PAGE) -->
+    <!-- PERSONALIZATION -->
     <div class="setup" id="setupSection">
         <h2>Make it personal ♡</h2>
 
@@ -519,7 +519,7 @@ footer {
         </button>
     </div>
 
-    <!-- SURPRISE PREVIEW CONTENT -->
+    <!-- SURPRISE PREVIEW -->
     <div id="surprise" class="hidden">
 
         <div class="preview-bar" id="previewBar">
@@ -633,10 +633,12 @@ footer {
             <h2>Share the Surprise ✦</h2>
             <p>Your preview link is ready! Scan the QR code or share directly on WhatsApp.</p>
             <div id="qr"></div>
+
             <div class="share-actions">
                 <button class="primary" onclick="shareWebsite()">
                     Copy Preview Link
                 </button>
+
                 <button class="whatsapp" onclick="shareWhatsApp()">
                     Share on WhatsApp
                 </button>
@@ -653,6 +655,7 @@ footer {
 </main>
 
 <script>
+
 let currentPreviewUrl = window.location.href;
 
 // ENTER WEBSITE
@@ -662,14 +665,26 @@ function enterWebsite() {
 
 // GO BACK TO EDIT FORM
 function editDetails() {
+
     document.getElementById("surprise").classList.add("hidden");
+
     document.getElementById("setupSection").classList.remove("hidden");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+
+    document.querySelector(".hero").classList.remove("hidden");
+
+    window.history.replaceState(null, "", window.location.pathname);
+
+    window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+    });
 }
 
-// High-clarity image processing
+// COMPRESS PHOTOS
 function readImage(file) {
+
     return new Promise((resolve, reject) => {
+
         if (!file) {
             reject(new Error("Please upload all three photos."));
             return;
@@ -678,145 +693,251 @@ function readImage(file) {
         const reader = new FileReader();
 
         reader.onload = () => {
+
             const img = new Image();
 
             img.onload = () => {
+
                 const canvas = document.createElement("canvas");
-                const max = 1200;
+
+                const max = 620;
 
                 let width = img.width;
                 let height = img.height;
 
                 if (width > max || height > max) {
+
                     const scale = Math.min(max / width, max / height);
-                    width *= scale;
-                    height *= scale;
+
+                    width = Math.round(width * scale);
+                    height = Math.round(height * scale);
                 }
 
-                canvas.width = Math.round(width);
-                canvas.height = Math.round(height);
+                canvas.width = width;
+                canvas.height = height;
 
                 const ctx = canvas.getContext("2d");
+
                 ctx.imageSmoothingEnabled = true;
                 ctx.imageSmoothingQuality = "high";
-                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                resolve(canvas.toDataURL("image/jpeg", 0.92));
+
+                ctx.drawImage(img, 0, 0, width, height);
+
+                resolve(canvas.toDataURL("image/jpeg", 0.62));
             };
 
-            img.onerror = reject;
+            img.onerror = () => {
+                reject(new Error("One of the photos could not be opened."));
+            };
+
             img.src = reader.result;
         };
 
-        reader.onerror = reject;
+        reader.onerror = () => {
+            reject(new Error("Could not read one of the photos."));
+        };
+
         reader.readAsDataURL(file);
     });
 }
 
-// Encode data into shareable preview URL hash
+// CREATE PREVIEW LINK
 function buildPreviewUrl(data) {
-    const baseUrl = window.location.href.split("#")[0];
-    try {
-        const json = JSON.stringify(data);
-        const encoded = btoa(unescape(encodeURIComponent(json)));
-        const fullUrl = `${baseUrl}#preview=${encoded}`;
-        window.history.replaceState(null, "", `#preview=${encoded}`);
-        return fullUrl;
-    } catch (e) {
-        return baseUrl;
-    }
+
+    const baseUrl = window.location.origin + window.location.pathname;
+
+    const json = JSON.stringify(data);
+
+    const encoded = btoa(unescape(encodeURIComponent(json)))
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/g, "");
+
+    const previewUrl = `${baseUrl}#preview=${encoded}`;
+
+    window.history.replaceState(null, "", `#preview=${encoded}`);
+
+    return previewUrl;
 }
 
-// Populate the preview DOM
+// RENDER PREVIEW
 function renderPreview(data, isSharedView = false) {
+
+    if (
+        !data ||
+        !data.your ||
+        !data.their ||
+        !Array.isArray(data.images) ||
+        data.images.length !== 3
+    ) {
+        throw new Error("This preview link is incomplete or invalid.");
+    }
+
     document.getElementById("display1").src = data.images[0];
     document.getElementById("display2").src = data.images[1];
     document.getElementById("display3").src = data.images[2];
 
     document.getElementById("receiver").textContent = data.their;
+
     document.getElementById("certificateName").textContent = data.their;
+
     document.getElementById("issuer").textContent = data.your;
+
     document.getElementById("signature").textContent = data.your;
 
     document.getElementById("finalMessage").textContent =
-        data.message || "Wishing you a beautiful year filled with happiness, laughter and unforgettable memories. Happy New Year! ♡";
+        data.message ||
+        "Wishing you a beautiful year filled with happiness, laughter and unforgettable memories. Happy New Year! ♡";
 
-    // Hide setup form & show preview
     document.getElementById("setupSection").classList.add("hidden");
+
     document.getElementById("surprise").classList.remove("hidden");
 
     if (isSharedView) {
+
+        // FIX: HIDE INTRO SCREEN ON SHARED PREVIEW
+        document.getElementById("intro").classList.add("hidden");
+
+        // FIX: HIDE MAIN HEADER
+        document.querySelector(".hero").classList.add("hidden");
+
+        // HIDE EDIT BUTTON
         document.getElementById("previewBar").classList.add("hidden");
+
+        // HIDE SHARE SECTION
         document.getElementById("shareSection").classList.add("hidden");
+
+        window.scrollTo(0, 0);
+
     } else {
+
+        document.getElementById("intro").classList.add("hidden");
+
+        document.querySelector(".hero").classList.add("hidden");
+
         document.getElementById("previewBar").classList.remove("hidden");
+
         document.getElementById("shareSection").classList.remove("hidden");
+
         currentPreviewUrl = buildPreviewUrl(data);
+
         generateQR(currentPreviewUrl);
     }
 }
 
-// CREATE SURPRISE & OPEN PREVIEW
+// CREATE SURPRISE
 async function createSurprise() {
+
     const your = document.getElementById("yourName").value.trim();
+
     const their = document.getElementById("theirName").value.trim();
+
     const message = document.getElementById("message").value.trim();
 
     if (!your || !their) {
+
         alert("Please enter both names!");
+
         return;
     }
 
     const files = [
+
         document.getElementById("photo1").files[0],
+
         document.getElementById("photo2").files[0],
+
         document.getElementById("photo3").files[0]
+
     ];
 
     try {
+
         const images = await Promise.all(files.map(readImage));
 
-        // MUSIC (local preview)
+        // MUSIC - LOCAL PREVIEW
         const song = document.getElementById("song").files[0];
+
         const audio = document.getElementById("audio");
 
         if (song) {
+
             audio.src = URL.createObjectURL(song);
+
         } else {
+
             audio.removeAttribute("src");
+
         }
 
-        renderPreview({ your, their, message, images }, false);
+        renderPreview({
+            your,
+            their,
+            message,
+            images
+        }, false);
 
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.scrollTo({
+            top: 0,
+            behavior: "smooth"
+        });
+
     } catch (error) {
+
         alert(error.message || "Something went wrong while loading photos.");
+
     }
 }
 
-// AUTO-LOAD WHEN SOMEONE OPENS A SHARED PREVIEW LINK
+// AUTO LOAD SHARED PREVIEW LINK
 window.addEventListener("DOMContentLoaded", () => {
-    const hash = window.location.hash;
-    if (hash.startsWith("#preview=")) {
-        try {
-            const encoded = hash.replace("#preview=", "");
-            const json = decodeURIComponent(escape(atob(encoded)));
-            const data = JSON.parse(json);
-            if (data && data.your && data.their && Array.isArray(data.images)) {
-                renderPreview(data, true);
-            }
-        } catch (e) {
-            console.warn("Could not load preview data from link.");
+
+    const match = window.location.hash.match(/^#preview=(.+)$/);
+
+    if (!match) return;
+
+    try {
+
+        let encoded = match[1]
+            .replace(/-/g, "+")
+            .replace(/_/g, "/");
+
+        while (encoded.length % 4) {
+            encoded += "=";
         }
+
+        const json = decodeURIComponent(escape(atob(encoded)));
+
+        const data = JSON.parse(json);
+
+        // IMPORTANT FIX: DIRECTLY SHOW SURPRISE
+        renderPreview(data, true);
+
+    } catch (error) {
+
+        console.error("Preview link could not be loaded:", error);
+
+        document.getElementById("intro").classList.add("hidden");
+
+        alert(
+            "This preview link is damaged or incomplete. Please create a new preview link and share it again."
+        );
+
     }
+
 });
 
 // DOWNLOAD CERTIFICATE
 function downloadCertificate() {
+
     const content = document.getElementById("certificate").outerHTML;
+
     const win = window.open("", "_blank");
 
     if (!win) {
+
         alert("Please allow pop-ups to print your certificate.");
+
         return;
     }
 
@@ -824,12 +945,15 @@ function downloadCertificate() {
         <html>
         <head>
         <title>My New Year Certificate</title>
+
         <style>
+
             body {
                 font-family: Georgia, serif;
                 padding: 35px;
                 background: white;
             }
+
             .certificate {
                 background: #fff4e4;
                 color: #442638;
@@ -837,8 +961,17 @@ function downloadCertificate() {
                 border: 8px double #b47d61;
                 text-align: center;
             }
-            .certificate h2 { font-size: 30px; color: #541d34; }
-            .certificate p { line-height: 2; color: #5a3848; }
+
+            .certificate h2 {
+                font-size: 30px;
+                color: #541d34;
+            }
+
+            .certificate p {
+                line-height: 2;
+                color: #5a3848;
+            }
+
             .seal {
                 border: 2px solid #b47d61;
                 border-radius: 50%;
@@ -848,46 +981,86 @@ function downloadCertificate() {
                 display: grid;
                 place-items: center;
             }
+
         </style>
+
         </head>
-        <body>${content}</body>
+
+        <body>
+        ${content}
+        </body>
+
         </html>
     `);
 
     win.document.close();
+
     win.onload = () => win.print();
 }
 
-// QR CODE
+// GENERATE QR CODE
 function generateQR(url) {
+
     const qr = document.getElementById("qr");
+
     qr.innerHTML = "";
 
     try {
+
         new QRCode(qr, {
-            text: url.length <= 2900 ? url : window.location.href.split("#")[0],
+
+            text: url,
+
             width: 180,
+
             height: 180
+
         });
+
     } catch (e) {
-        qr.innerHTML = "<p style='color:#442638;font-size:12px;'>Use Copy Preview Link or WhatsApp to share.</p>";
+
+        qr.innerHTML =
+            "<p style='color:#442638;font-size:12px;'>Use Copy Preview Link or WhatsApp to share.</p>";
+
     }
 }
 
 // COPY PREVIEW LINK
 function shareWebsite() {
+
+    if (!currentPreviewUrl || !currentPreviewUrl.includes("#preview=")) {
+
+        alert("Please create the preview first.");
+
+        return;
+    }
+
     navigator.clipboard.writeText(currentPreviewUrl)
-        .then(() => alert("Preview link copied! ♡"))
-        .catch(() => prompt("Copy your preview link:", currentPreviewUrl));
+
+        .then(() => {
+            alert("Preview link copied! ♡");
+        })
+
+        .catch(() => {
+            prompt("Copy your preview link:", currentPreviewUrl);
+        });
 }
 
 // WHATSAPP SHARE
 function shareWhatsApp() {
-    const their = document.getElementById("theirName").value.trim() || "you";
-    const text = `I made a little New Year 2027 surprise for ${their}! ♡\n${currentPreviewUrl}`;
-    const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+
+    const their =
+        document.getElementById("theirName").value.trim() || "you";
+
+    const text =
+        `I made a little New Year 2027 surprise for ${their}! ♡\n${currentPreviewUrl}`;
+
+    const waUrl =
+        `https://wa.me/?text=${encodeURIComponent(text)}`;
+
     window.open(waUrl, "_blank");
 }
+
 </script>
 
 </body>
